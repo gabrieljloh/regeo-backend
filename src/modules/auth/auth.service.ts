@@ -1,0 +1,43 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { UserEntity } from '../../database/entities/user.entity';
+import { getSupabaseAdmin } from '../../config/supabase.config';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+  ) {}
+
+  // Sincroniza o perfil do usuário Supabase Auth com nossa tabela local
+  async syncUserProfile(supabaseUserId: string): Promise<UserEntity> {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase.auth.admin.getUserById(supabaseUserId);
+
+    if (error || !data.user) {
+      throw new UnauthorizedException('Usuário não encontrado no Supabase Auth');
+    }
+
+    const { user } = data;
+
+    await this.userRepository
+      .createQueryBuilder()
+      .insert()
+      .into(UserEntity)
+      .values({
+        id: user.id,
+        email: user.email,
+        name: user.user_metadata?.name ?? user.email,
+      })
+      .orIgnore()
+      .execute();
+
+    return this.userRepository.findOne({ where: { id: user.id } });
+  }
+
+  async findById(id: string): Promise<UserEntity | null> {
+    return this.userRepository.findOne({ where: { id } });
+  }
+}
