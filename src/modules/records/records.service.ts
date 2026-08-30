@@ -37,6 +37,7 @@ export class RecordsService {
       diameterMm: dto.diameterMm,
       material: dto.material,
       observations: dto.observations,
+      address: dto.address,
       localId: dto.localId,
       authorId,
     });
@@ -85,49 +86,103 @@ export class RecordsService {
   async findOne(id: string): Promise<RecordEntity> {
     const record = await this.recordRepository.findOne({
       where: { id },
-      relations: ['photos', 'author'],
     });
 
     if (!record) throw new NotFoundException('Registro não encontrado');
     return record;
   }
 
-  async update(id: string, dto: UpdateRecordDto, userId: string): Promise<RecordEntity> {
+  async findOneDetail(id: string): Promise<any> {
+    const rows = await this.dataSource.query(
+      `SELECT
+         r.id,
+         ST_AsGeoJSON(r.location)::json AS location,
+         r.diameter_mm AS "diameterMm",
+         r.type,
+         r.material,
+         r.observations,
+         r.address,
+         r.local_id AS "localId",
+         r.author_id AS "authorId",
+         r.created_at AS "createdAt",
+         r.updated_at AS "updatedAt",
+         json_build_object('id', u.id, 'name', u.name, 'email', u.email) AS author,
+         COALESCE(
+           json_agg(DISTINCT jsonb_build_object(
+             'id', p.id,
+             'publicUrl', p.public_url,
+             'order', p."order"
+           )) FILTER (WHERE p.id IS NOT NULL),
+           '[]'::json
+         ) AS photos,
+         COALESCE(
+           json_agg(DISTINCT jsonb_build_object(
+             'id', h.id,
+             'authorId', h.author_id,
+             'createdAt', h.created_at,
+             'action', h.action,
+             'author', json_build_object('name', hu.name)
+           )) FILTER (WHERE h.id IS NOT NULL),
+           '[]'::json
+         ) AS history
+       FROM records r
+       LEFT JOIN users u ON u.id = r.author_id
+       LEFT JOIN photos p ON p.record_id = r.id
+       LEFT JOIN history h ON h.record_id = r.id
+       LEFT JOIN users hu ON hu.id = h.author_id
+       WHERE r.id = $1
+       GROUP BY r.id, u.id, u.name, u.email`,
+      [id],
+    );
+
+    if (!rows[0]) throw new NotFoundException('Registro não encontrado');
+    return rows[0];
+  }
+
+  async update(id: string, dto: UpdateRecordDto, userId: string, userRole: string): Promise<any> {
     const record = await this.findOne(id);
 
-    if (record.authorId !== userId) {
-      throw new ForbiddenException('Somente o autor pode editar este registro');
+    if (record.authorId !== userId && userRole !== 'admin') {
+      throw new ForbiddenException('Somente o autor ou um admin pode editar este registro');
     }
 
-    const before = { ...record };
-
+    // Use raw SQL for location to avoid TypeORM converting the WKB hex back through ST_GeomFromGeoJSON
     if (dto.latitude !== undefined && dto.longitude !== undefined) {
-      record.location = { type: 'Point', coordinates: [dto.longitude, dto.latitude] } as any;
+      await this.dataSource.query(
+        `UPDATE records SET location = ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography WHERE id = $3`,
+        [dto.longitude, dto.latitude, id],
+      );
     }
-    if (dto.type !== undefined) record.type = dto.type;
-    if (dto.diameterMm !== undefined) record.diameterMm = dto.diameterMm;
-    if (dto.material !== undefined) record.material = dto.material;
-    if (dto.observations !== undefined) record.observations = dto.observations;
 
-    const saved = await this.recordRepository.save(record);
+    // Update non-spatial fields only — avoids TypeORM touching the geography column
+    const patch: Partial<RecordEntity> = {};
+    if (dto.type !== undefined) patch.type = dto.type;
+    if (dto.diameterMm !== undefined) patch.diameterMm = dto.diameterMm;
+    if (dto.material !== undefined) patch.material = dto.material;
+    if (dto.observations !== undefined) patch.observations = dto.observations;
+    if (dto.address !== undefined) patch.address = dto.address;
+
+    if (Object.keys(patch).length > 0) {
+      await this.recordRepository.update(id, patch);
+    }
 
     await this.historyRepository.save(
       this.historyRepository.create({
         recordId: id,
         authorId: userId,
         action: HistoryAction.UPDATED,
-        changes: { before, after: dto },
+        changes: { after: dto },
       }),
     );
 
-    return saved;
+    return this.findOneDetail(id);
   }
 
-  async remove(id: string, userId: string): Promise<void> {
+  async remove(id: string, userId: string, userRole: string): Promise<void> {
     const record = await this.findOne(id);
 
-    if (record.authorId !== userId) {
-      throw new ForbiddenException('Somente o autor pode remover este registro');
+    if (record.authorId !== userId && userRole !== 'admin') {
+      throw new ForbiddenException('Somente o autor ou um admin pode remover este registro');
     }
 
     await this.recordRepository.remove(record);

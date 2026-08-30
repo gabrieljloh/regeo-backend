@@ -53,7 +53,7 @@ export class RecordsController {
   @Get(':id')
   @ApiOperation({ summary: 'Retorna um registro pelo ID' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.recordsService.findOne(id);
+    return this.recordsService.findOneDetail(id);
   }
 
   @Put(':id')
@@ -61,9 +61,9 @@ export class RecordsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRecordDto,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.recordsService.update(id, dto, user.id);
+    return this.recordsService.update(id, dto, user.id, user.role);
   }
 
   @Delete(':id')
@@ -71,8 +71,8 @@ export class RecordsController {
   @ApiOperation({ summary: 'Remove um registro' })
   remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: { id: string },
+    @CurrentUser() user: { id: string; role: string },
   ) {
-    return this.recordsService.remove(id, user.id);
+    return this.recordsService.remove(id, user.id, user.role);
   }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { ValveType, PipeMaterial } from '../../../database/entities/record.entity';
 
 export class CreateRecordDto {
@@ -20,7 +20,7 @@ export class CreateRecordDto {
   @IsEnum(ValveType)
   type?: ValveType;
 
-  @ApiPropertyOptional({ example: 100, description: 'Diâmetro em mm' })
+  @ApiPropertyOptional({ example: 100, description: 'Diâmetro da rede em mm' })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -35,6 +35,11 @@ export class CreateRecordDto {
   @IsOptional()
   @IsString()
   observations?: string;
+
+  @ApiPropertyOptional({ example: 'Rua das Palmeiras, Centro' })
+  @IsOptional()
+  @IsString()
+  address?: string;
 
   @ApiPropertyOptional({ description: 'ID local gerado pelo app offline para deduplicação' })
   @IsOptional()

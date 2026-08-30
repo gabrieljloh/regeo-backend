@@ -58,6 +58,9 @@ export class RecordEntity {
   @Column({ type: 'text', nullable: true })
   observations: string;
 
+  @Column({ type: 'text', nullable: true })
+  address: string;
+
   // Identificador local gerado pelo app offline (usado para deduplicação no sync)
   @Column({ name: 'local_id', unique: true, nullable: true })
   localId: string;
