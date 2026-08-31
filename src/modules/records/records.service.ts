@@ -38,6 +38,9 @@ export class RecordsService {
       material: dto.material,
       observations: dto.observations,
       address: dto.address,
+      accessCondition: dto.accessCondition,
+      openingStatus: dto.openingStatus,
+      turnsOpen: dto.turnsOpen,
       localId: dto.localId,
       authorId,
     });
@@ -102,6 +105,9 @@ export class RecordsService {
          r.material,
          r.observations,
          r.address,
+         r.access_condition AS "accessCondition",
+         r.opening_status AS "openingStatus",
+         r.turns_open AS "turnsOpen",
          r.local_id AS "localId",
          r.author_id AS "authorId",
          r.created_at AS "createdAt",
@@ -161,6 +167,9 @@ export class RecordsService {
     if (dto.material !== undefined) patch.material = dto.material;
     if (dto.observations !== undefined) patch.observations = dto.observations;
     if (dto.address !== undefined) patch.address = dto.address;
+    if (dto.accessCondition !== undefined) patch.accessCondition = dto.accessCondition;
+    if (dto.openingStatus !== undefined) patch.openingStatus = dto.openingStatus;
+    if (dto.turnsOpen !== undefined) patch.turnsOpen = dto.turnsOpen;
 
     if (Object.keys(patch).length > 0) {
       await this.recordRepository.update(id, patch);

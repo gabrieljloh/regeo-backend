@@ -29,6 +29,17 @@ export enum PipeMaterial {
   OTHER = 'other',
 }
 
+export enum AccessCondition {
+  ACCESSIBLE = 'accessible',
+  OBSTRUCTED = 'obstructed',
+}
+
+export enum OpeningStatus {
+  FULLY_OPEN = 'fully_open',
+  FULLY_CLOSED = 'fully_closed',
+  PARTIALLY_OPEN = 'partially_open',
+}
+
 @Entity('records')
 export class RecordEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -60,6 +71,15 @@ export class RecordEntity {
 
   @Column({ type: 'text', nullable: true })
   address: string;
+
+  @Column({ type: 'enum', enum: AccessCondition, nullable: true, name: 'access_condition' })
+  accessCondition: AccessCondition;
+
+  @Column({ type: 'enum', enum: OpeningStatus, nullable: true, name: 'opening_status' })
+  openingStatus: OpeningStatus;
+
+  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true, name: 'turns_open' })
+  turnsOpen: number;
 
   // Identificador local gerado pelo app offline (usado para deduplicação no sync)
   @Column({ name: 'local_id', unique: true, nullable: true })
