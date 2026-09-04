@@ -58,6 +58,10 @@ export class RecordsService {
     return saved;
   }
 
+  async findByLocalId(localId: string): Promise<RecordEntity | null> {
+    return this.recordRepository.findOne({ where: { localId } });
+  }
+
   async findAll(): Promise<any[]> {
     return this.dataSource.query(
       `SELECT r.*, ST_AsText(r.location) AS location_wkt,

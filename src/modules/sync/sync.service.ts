@@ -3,8 +3,8 @@ import { RecordsService } from '../records/records.service';
 import { SyncBatchDto } from './dto/sync-batch.dto';
 
 export interface SyncResult {
-  created: string[];
-  skipped: string[];
+  created: { localId: string; id: string }[];
+  skipped: { localId: string; id: string }[];
   failed: { localId: string; reason: string }[];
 }
 
@@ -19,12 +19,18 @@ export class SyncService {
 
     for (const recordDto of dto.records) {
       try {
-        await this.recordsService.create(recordDto, authorId);
-        result.created.push(recordDto.localId);
+        const saved = await this.recordsService.create(recordDto, authorId);
+        result.created.push({ localId: recordDto.localId, id: saved.id });
       } catch (error) {
         if (error.status === 409) {
-          // ConflictException — localId já existe, registro já sincronizado
-          result.skipped.push(recordDto.localId);
+          // ConflictException — localId já existe, registro já sincronizado.
+          // Devolve o id de servidor para o cliente conseguir anexar fotos pendentes.
+          const existing = await this.recordsService.findByLocalId(recordDto.localId);
+          if (existing) {
+            result.skipped.push({ localId: recordDto.localId, id: existing.id });
+          } else {
+            result.failed.push({ localId: recordDto.localId, reason: 'conflito de localId sem registro correspondente' });
+          }
         } else {
           this.logger.warn(`Falha ao sincronizar registro localId=${recordDto.localId}: ${error.message}`);
           result.failed.push({ localId: recordDto.localId, reason: error.message });
