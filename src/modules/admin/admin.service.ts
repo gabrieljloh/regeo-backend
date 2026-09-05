@@ -20,20 +20,18 @@ export class AdminService {
     const { data: users } = await supabase.from('users').select('id, name, active');
     const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
-    return authUsers.users
-      .map((u) => {
-        const local = userMap.get(u.id);
-        return {
-          id: u.id,
-          name: local?.name ?? u.user_metadata?.name ?? u.email ?? '',
-          email: u.email ?? '',
-          role: roleMap.get(u.id) ?? 'technician',
-          active: local?.active ?? true,
-          createdAt: u.created_at,
-        };
-      })
-      // Esconde usuários desativados (soft-delete)
-      .filter((u) => u.active);
+    // Retorna todos (inclusive inativos); o frontend separa ativos/inativos
+    return authUsers.users.map((u) => {
+      const local = userMap.get(u.id);
+      return {
+        id: u.id,
+        name: local?.name ?? u.user_metadata?.name ?? u.email ?? '',
+        email: u.email ?? '',
+        role: roleMap.get(u.id) ?? 'technician',
+        active: local?.active ?? true,
+        createdAt: u.created_at,
+      };
+    });
   }
 
   async createUser(
@@ -69,6 +67,7 @@ export class AdminService {
   async updateUser(
     id: string,
     dto: { name?: string; role?: 'admin' | 'technician' },
+    currentUserId: string,
   ): Promise<{ id: string }> {
     const supabase = getSupabaseAdmin();
 
@@ -77,9 +76,21 @@ export class AdminService {
       await supabase.from('users').update({ name: dto.name }).eq('id', id);
     }
 
-    if (dto.role !== undefined) {
+    // Impede o admin de alterar o próprio perfil (evitar auto-rebaixamento)
+    if (dto.role !== undefined && id !== currentUserId) {
       await supabase.from('profiles').update({ role: dto.role }).eq('id', id);
     }
+
+    return { id };
+  }
+
+  async reactivateUser(id: string): Promise<{ id: string }> {
+    const supabase = getSupabaseAdmin();
+
+    const { error } = await supabase.auth.admin.updateUserById(id, { ban_duration: 'none' });
+    if (error) throw new BadRequestException(`Erro ao reativar usuário: ${error.message}`);
+
+    await supabase.from('users').update({ active: true }).eq('id', id);
 
     return { id };
   }

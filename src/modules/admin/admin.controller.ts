@@ -41,8 +41,14 @@ export class AdminController {
 
   @Patch('users/:id')
   @ApiOperation({ summary: 'Atualiza nome e/ou perfil de um usuário' })
-  updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.adminService.updateUser(id, dto);
+  updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser() user: { id: string }) {
+    return this.adminService.updateUser(id, dto, user.id);
+  }
+
+  @Patch('users/:id/reactivate')
+  @ApiOperation({ summary: 'Reativa um usuário desativado' })
+  reactivateUser(@Param('id') id: string) {
+    return this.adminService.reactivateUser(id);
   }
 
   @Delete('users/:id')
