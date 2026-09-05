@@ -65,7 +65,8 @@ export class RecordsService {
   async findAll(): Promise<any[]> {
     return this.dataSource.query(
       `SELECT r.*, ST_AsText(r.location) AS location_wkt,
-              u.name AS author_name
+              u.name AS author_name,
+              (SELECT p.public_url FROM photos p WHERE p.record_id = r.id ORDER BY p."order" ASC LIMIT 1) AS photo_url
        FROM records r
        LEFT JOIN users u ON u.id = r.author_id
        ORDER BY r.created_at DESC`,
@@ -80,6 +81,7 @@ export class RecordsService {
       `
       SELECT r.*, ST_AsText(r.location) AS location_wkt,
              u.name AS author_name,
+             (SELECT p.public_url FROM photos p WHERE p.record_id = r.id ORDER BY p."order" ASC LIMIT 1) AS photo_url,
              ST_Distance(r.location::geography, ST_MakePoint($1, $2)::geography) AS distance_meters
       FROM records r
       LEFT JOIN users u ON u.id = r.author_id
