@@ -6,6 +6,7 @@ import {
   Param,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
   Query,
   ParseUUIDPipe,
   ParseIntPipe,
@@ -16,6 +17,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
 import { PhotosService } from './photos.service';
 
 @ApiTags('Photos')
@@ -44,8 +47,10 @@ export class PhotosController {
   }
 
   @Delete(':photoId')
+  @Roles('admin')
+  @UseGuards(RolesGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove uma foto de um registro' })
+  @ApiOperation({ summary: 'Remove uma foto de um registro — apenas admin' })
   remove(
     @Param('recordId', ParseUUIDPipe) recordId: string,
     @Param('photoId', ParseUUIDPipe) photoId: string,
