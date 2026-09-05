@@ -129,7 +129,8 @@ export class RecordsService {
            json_agg(DISTINCT jsonb_build_object(
              'id', h.id,
              'authorId', h.author_id,
-             'createdAt', h.created_at,
+             -- created_at é UTC; emite com sufixo 'Z' para o cliente não interpretar como horário local
+             'createdAt', to_char(h.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
              'action', h.action,
              'author', json_build_object('name', hu.name)
            )) FILTER (WHERE h.id IS NOT NULL),
