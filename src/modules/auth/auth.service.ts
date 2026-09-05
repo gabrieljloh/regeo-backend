@@ -40,4 +40,16 @@ export class AuthService {
   async findById(id: string): Promise<UserEntity | null> {
     return this.userRepository.findOne({ where: { id } });
   }
+
+  // Atualiza o nome do próprio usuário (self-service) — reflete no Auth e na tabela local
+  async updateName(userId: string, name: string): Promise<UserEntity> {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase.auth.admin.getUserById(userId);
+    const email = data?.user?.email;
+
+    await supabase.auth.admin.updateUserById(userId, { user_metadata: { name } });
+    await this.userRepository.upsert({ id: userId, name, email }, ['id']);
+
+    return this.userRepository.findOne({ where: { id: userId } });
+  }
 }

@@ -1,9 +1,14 @@
 import { Injectable, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { getSupabaseAdmin } from '../../config/supabase.config';
 
+// Bane o login efetivamente "para sempre" (~100 anos) — soft-delete reversível
+const PERMANENT_BAN = '876000h';
+
 @Injectable()
 export class AdminService {
-  async listUsers(): Promise<{ id: string; email: string; role: string; createdAt: string }[]> {
+  async listUsers(): Promise<
+    { id: string; name: string; email: string; role: string; active: boolean; createdAt: string }[]
+  > {
     const supabase = getSupabaseAdmin();
 
     const { data: authUsers, error } = await supabase.auth.admin.listUsers();
@@ -12,21 +17,38 @@ export class AdminService {
     const { data: profiles } = await supabase.from('profiles').select('id, role');
     const roleMap = new Map((profiles ?? []).map((p) => [p.id, p.role]));
 
-    return authUsers.users.map((u) => ({
-      id: u.id,
-      email: u.email ?? '',
-      role: roleMap.get(u.id) ?? 'technician',
-      createdAt: u.created_at,
-    }));
+    const { data: users } = await supabase.from('users').select('id, name, active');
+    const userMap = new Map((users ?? []).map((u) => [u.id, u]));
+
+    return authUsers.users
+      .map((u) => {
+        const local = userMap.get(u.id);
+        return {
+          id: u.id,
+          name: local?.name ?? u.user_metadata?.name ?? u.email ?? '',
+          email: u.email ?? '',
+          role: roleMap.get(u.id) ?? 'technician',
+          active: local?.active ?? true,
+          createdAt: u.created_at,
+        };
+      })
+      // Esconde usuários desativados (soft-delete)
+      .filter((u) => u.active);
   }
 
-  async createUser(email: string, password: string, role: 'admin' | 'technician'): Promise<{ id: string }> {
+  async createUser(
+    email: string,
+    password: string,
+    role: 'admin' | 'technician',
+    name: string,
+  ): Promise<{ id: string }> {
     const supabase = getSupabaseAdmin();
 
     const { data, error } = await supabase.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
+      user_metadata: { name },
     });
 
     if (error) throw new BadRequestException(error.message);
@@ -38,6 +60,47 @@ export class AdminService {
       await supabase.from('profiles').update({ role: 'admin' }).eq('id', userId);
     }
 
+    // Garante a linha local com o nome já disponível (histórico e telas usam users.name)
+    await supabase.from('users').upsert({ id: userId, email, name, active: true }, { onConflict: 'id' });
+
     return { id: userId };
+  }
+
+  async updateUser(
+    id: string,
+    dto: { name?: string; role?: 'admin' | 'technician' },
+  ): Promise<{ id: string }> {
+    const supabase = getSupabaseAdmin();
+
+    if (dto.name !== undefined) {
+      await supabase.auth.admin.updateUserById(id, { user_metadata: { name: dto.name } });
+      await supabase.from('users').update({ name: dto.name }).eq('id', id);
+    }
+
+    if (dto.role !== undefined) {
+      await supabase.from('profiles').update({ role: dto.role }).eq('id', id);
+    }
+
+    return { id };
+  }
+
+  async deactivateUser(id: string, currentUserId: string): Promise<{ id: string }> {
+    if (id === currentUserId) {
+      throw new BadRequestException('Você não pode desativar a própria conta.');
+    }
+
+    const supabase = getSupabaseAdmin();
+
+    const { data } = await supabase.auth.admin.getUserById(id);
+    const email = data?.user?.email;
+    const name = (data?.user?.user_metadata?.name as string) ?? email;
+
+    // Bloqueia o login e marca como inativo (preserva registros e nome do autor)
+    const { error } = await supabase.auth.admin.updateUserById(id, { ban_duration: PERMANENT_BAN });
+    if (error) throw new BadRequestException(`Erro ao desativar usuário: ${error.message}`);
+
+    await supabase.from('users').upsert({ id, email, name, active: false }, { onConflict: 'id' });
+
+    return { id };
   }
 }
