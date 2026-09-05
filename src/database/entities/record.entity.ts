@@ -23,10 +23,11 @@ export enum ValveType {
 
 export enum PipeMaterial {
   PVC = 'pvc',
+  PVC_DEFOFO = 'pvc_defofo',
+  PVC_PBA = 'pvc_pba',
   FERRO_FUNDIDO = 'ferro_fundido',
   AMIANTO = 'amianto',
   PEAD = 'pead',
-  OTHER = 'other',
 }
 
 export enum AccessCondition {
