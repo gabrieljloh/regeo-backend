@@ -79,7 +79,7 @@ export class AdminService {
 
   async updateUser(
     id: string,
-    dto: { name?: string; role?: 'admin' | 'technician' },
+    dto: { name?: string; matricula?: string; role?: 'admin' | 'technician' },
     currentUserId: string,
   ): Promise<{ id: string }> {
     const supabase = getSupabaseAdmin();
@@ -87,6 +87,20 @@ export class AdminService {
     if (dto.name !== undefined) {
       await supabase.auth.admin.updateUserById(id, { user_metadata: { name: dto.name } });
       await supabase.from('users').update({ name: dto.name }).eq('id', id);
+    }
+
+    if (dto.matricula !== undefined) {
+      // Matrícula é única — impede colisão com outro usuário.
+      const { data: clash } = await supabase
+        .from('users')
+        .select('id')
+        .eq('matricula', dto.matricula)
+        .neq('id', id)
+        .maybeSingle();
+      if (clash) throw new BadRequestException('Já existe uma conta com essa matrícula.');
+
+      await supabase.auth.admin.updateUserById(id, { user_metadata: { matricula: dto.matricula } });
+      await supabase.from('users').update({ matricula: dto.matricula }).eq('id', id);
     }
 
     // Impede o admin de alterar o próprio perfil (evitar auto-rebaixamento)
