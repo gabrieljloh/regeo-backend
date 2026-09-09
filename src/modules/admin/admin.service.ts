@@ -7,7 +7,7 @@ const PERMANENT_BAN = '876000h';
 @Injectable()
 export class AdminService {
   async listUsers(): Promise<
-    { id: string; name: string; email: string; role: string; active: boolean; createdAt: string }[]
+    { id: string; name: string; email: string; matricula: string | null; role: string; active: boolean; createdAt: string }[]
   > {
     const supabase = getSupabaseAdmin();
 
@@ -17,7 +17,7 @@ export class AdminService {
     const { data: profiles } = await supabase.from('profiles').select('id, role');
     const roleMap = new Map((profiles ?? []).map((p) => [p.id, p.role]));
 
-    const { data: users } = await supabase.from('users').select('id, name, active');
+    const { data: users } = await supabase.from('users').select('id, name, matricula, active');
     const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
     // Retorna todos (inclusive inativos); o frontend separa ativos/inativos
@@ -27,6 +27,7 @@ export class AdminService {
         id: u.id,
         name: local?.name ?? u.user_metadata?.name ?? u.email ?? '',
         email: u.email ?? '',
+        matricula: local?.matricula ?? (u.user_metadata?.matricula as string) ?? null,
         role: roleMap.get(u.id) ?? 'technician',
         active: local?.active ?? true,
         createdAt: u.created_at,
@@ -39,14 +40,19 @@ export class AdminService {
     password: string,
     role: 'admin' | 'technician',
     name: string,
+    matricula: string,
   ): Promise<{ id: string }> {
     const supabase = getSupabaseAdmin();
+
+    // Matrícula é única entre usuários (também garantido por índice no banco).
+    const { data: clash } = await supabase.from('users').select('id').eq('matricula', matricula).maybeSingle();
+    if (clash) throw new BadRequestException('Já existe uma conta com essa matrícula.');
 
     const { data, error } = await supabase.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
-      user_metadata: { name },
+      user_metadata: { name, matricula },
     });
 
     if (error) throw new BadRequestException(error.message);
@@ -59,7 +65,14 @@ export class AdminService {
     }
 
     // Garante a linha local com o nome já disponível (histórico e telas usam users.name)
-    await supabase.from('users').upsert({ id: userId, email, name, active: true }, { onConflict: 'id' });
+    const { error: upsertError } = await supabase
+      .from('users')
+      .upsert({ id: userId, email, name, matricula, active: true }, { onConflict: 'id' });
+    if (upsertError) {
+      // Corrida de matrícula: reverte o usuário de Auth para não deixar conta órfã.
+      await supabase.auth.admin.deleteUser(userId);
+      throw new BadRequestException('Já existe uma conta com essa matrícula.');
+    }
 
     return { id: userId };
   }

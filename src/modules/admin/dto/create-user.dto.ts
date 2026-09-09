@@ -1,11 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
 
 export class CreateUserDto {
   @ApiProperty({ example: 'João da Silva' })
   @IsString()
   @IsNotEmpty()
   name: string;
+
+  @ApiProperty({ example: '00123', description: 'Matrícula interna (somente números)' })
+  @IsString()
+  @Matches(/^\d+$/, { message: 'A matrícula deve conter apenas números.' })
+  matricula: string;
 
   @ApiProperty({ example: 'tecnico@empresa.com' })
   @IsEmail()

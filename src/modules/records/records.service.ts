@@ -66,6 +66,7 @@ export class RecordsService {
     return this.dataSource.query(
       `SELECT r.*, ST_AsText(r.location) AS location_wkt,
               u.name AS author_name,
+              u.matricula AS author_matricula,
               (SELECT p.public_url FROM photos p WHERE p.record_id = r.id ORDER BY p."order" ASC LIMIT 1) AS photo_url
        FROM records r
        LEFT JOIN users u ON u.id = r.author_id
@@ -81,6 +82,7 @@ export class RecordsService {
       `
       SELECT r.*, ST_AsText(r.location) AS location_wkt,
              u.name AS author_name,
+             u.matricula AS author_matricula,
              (SELECT p.public_url FROM photos p WHERE p.record_id = r.id ORDER BY p."order" ASC LIMIT 1) AS photo_url,
              ST_Distance(r.location::geography, ST_MakePoint($1, $2)::geography) AS distance_meters
       FROM records r
@@ -120,7 +122,7 @@ export class RecordsService {
          r.author_id AS "authorId",
          r.created_at AS "createdAt",
          r.updated_at AS "updatedAt",
-         json_build_object('id', u.id, 'name', u.name, 'email', u.email) AS author,
+         json_build_object('id', u.id, 'name', u.name, 'email', u.email, 'matricula', u.matricula) AS author,
          COALESCE(
            json_agg(DISTINCT jsonb_build_object(
              'id', p.id,
@@ -136,7 +138,7 @@ export class RecordsService {
              -- created_at é UTC; emite com sufixo 'Z' para o cliente não interpretar como horário local
              'createdAt', to_char(h.created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
              'action', h.action,
-             'author', json_build_object('name', hu.name)
+             'author', json_build_object('name', hu.name, 'matricula', hu.matricula)
            )) FILTER (WHERE h.id IS NOT NULL),
            '[]'::json
          ) AS history
@@ -146,7 +148,7 @@ export class RecordsService {
        LEFT JOIN history h ON h.record_id = r.id
        LEFT JOIN users hu ON hu.id = h.author_id
        WHERE r.id = $1
-       GROUP BY r.id, u.id, u.name, u.email`,
+       GROUP BY r.id, u.id, u.name, u.email, u.matricula`,
       [id],
     );
 

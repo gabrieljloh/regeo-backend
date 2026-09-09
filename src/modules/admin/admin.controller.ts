@@ -36,7 +36,7 @@ export class AdminController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Cria um novo usuário' })
   createUser(@Body() dto: CreateUserDto) {
-    return this.adminService.createUser(dto.email, dto.password, dto.role, dto.name);
+    return this.adminService.createUser(dto.email, dto.password, dto.role, dto.name, dto.matricula);
   }
 
   @Patch('users/:id')
