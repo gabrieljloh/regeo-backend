@@ -1,4 +1,9 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserEntity } from '../../database/entities/user.entity';
@@ -10,6 +15,52 @@ export class AuthService {
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
   ) {}
+
+  // Auto-cadastro (público): cria a conta já ativa com perfil "technician".
+  // A pessoa em seguida faz login normalmente.
+  async signup(input: {
+    name: string;
+    email: string;
+    password: string;
+    matricula: string;
+  }): Promise<{ id: string }> {
+    const supabase = getSupabaseAdmin();
+
+    // Matrícula é única entre usuários (também garantido por índice no banco).
+    const existing = await this.userRepository.findOne({ where: { matricula: input.matricula } });
+    if (existing) {
+      throw new ConflictException('Já existe uma conta com essa matrícula.');
+    }
+
+    const { data, error } = await supabase.auth.admin.createUser({
+      email: input.email,
+      password: input.password,
+      email_confirm: true,
+      user_metadata: { name: input.name, matricula: input.matricula },
+    });
+
+    if (error) {
+      // E-mail já cadastrado etc.
+      throw new BadRequestException(error.message);
+    }
+
+    const userId = data.user.id;
+
+    // Cria a linha local (o trigger já criou o perfil como 'technician').
+    // Em corrida de matrícula, o índice único do banco derruba o upsert.
+    try {
+      await this.userRepository.upsert(
+        { id: userId, email: input.email, name: input.name, matricula: input.matricula, active: true },
+        ['id'],
+      );
+    } catch {
+      // Reverte o usuário de Auth para não deixar conta órfã sem linha local.
+      await supabase.auth.admin.deleteUser(userId).catch(() => undefined);
+      throw new ConflictException('Já existe uma conta com essa matrícula.');
+    }
+
+    return { id: userId };
+  }
 
   // Sincroniza o perfil do usuário Supabase Auth com nossa tabela local
   async syncUserProfile(supabaseUserId: string): Promise<UserEntity> {

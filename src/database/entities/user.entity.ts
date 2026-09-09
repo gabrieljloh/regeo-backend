@@ -20,6 +20,11 @@ export class UserEntity {
   @Column({ unique: true, length: 255 })
   email: string;
 
+  // Matrícula interna da empresa — única (índice parcial no banco), numérica.
+  // Nullable: contas antigas podem não ter matrícula.
+  @Column({ length: 30, nullable: true })
+  matricula: string | null;
+
   @Column({ default: true })
   active: boolean;
 
