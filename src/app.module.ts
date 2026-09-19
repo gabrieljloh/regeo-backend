@@ -9,6 +9,7 @@ import { PhotosModule } from './modules/photos/photos.module';
 import { HistoryModule } from './modules/history/history.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { HealthController } from './modules/health/health.controller';
 import { SupabaseAuthGuard } from './common/guards/supabase-auth.guard';
 
 @Module({
@@ -24,6 +25,7 @@ import { SupabaseAuthGuard } from './common/guards/supabase-auth.guard';
     SyncModule,
     AdminModule,
   ],
+  controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: SupabaseAuthGuard }],
 })
 export class AppModule {}
