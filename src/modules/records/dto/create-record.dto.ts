@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, IsString, Min, Max } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ValveType, PipeMaterial, AccessCondition, OpeningStatus } from '../../../database/entities/record.entity';
 
@@ -66,4 +66,9 @@ export class CreateRecordDto {
   @IsNumber()
   @Min(0)
   turnsOpen?: number;
+
+  @ApiPropertyOptional({ example: true, description: 'Se a válvula, quando totalmente fechada, atua como descarga da rede (true) ou está fechada por manutenção (false)' })
+  @IsOptional()
+  @IsBoolean()
+  actsAsDischarge?: boolean;
 }
