@@ -82,6 +82,11 @@ export class RecordEntity {
   @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true, name: 'turns_open' })
   turnsOpen: number;
 
+  // Quando totalmente fechada: indica se a válvula atua como descarga da rede
+  // (true) ou está apenas fechada por manutenção (false/null).
+  @Column({ type: 'boolean', nullable: true, name: 'acts_as_discharge' })
+  actsAsDischarge: boolean;
+
   // Identificador local gerado pelo app offline (usado para deduplicação no sync)
   @Column({ name: 'local_id', unique: true, nullable: true })
   localId: string;
