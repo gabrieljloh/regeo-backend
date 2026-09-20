@@ -40,10 +40,15 @@ export class CreateRecordDto {
   @IsString()
   observations?: string;
 
-  @ApiPropertyOptional({ example: 'Rua das Palmeiras, Centro' })
+  @ApiPropertyOptional({ example: 'Rua das Palmeiras' })
   @IsOptional()
   @IsString()
   address?: string;
+
+  @ApiPropertyOptional({ example: 'Centro', description: 'Bairro do registro' })
+  @IsOptional()
+  @IsString()
+  bairro?: string;
 
   @ApiPropertyOptional({ description: 'ID local gerado pelo app offline para deduplicação' })
   @IsOptional()
