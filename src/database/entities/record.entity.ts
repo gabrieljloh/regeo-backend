@@ -73,6 +73,11 @@ export class RecordEntity {
   @Column({ type: 'text', nullable: true })
   address: string;
 
+  // Bairro do registro — capturado separadamente do address (logradouro) para
+  // permitir agrupamento/visão macro por bairro na cidade.
+  @Column({ type: 'text', nullable: true })
+  bairro: string;
+
   @Column({ type: 'enum', enum: AccessCondition, nullable: true, name: 'access_condition' })
   accessCondition: AccessCondition;
 
